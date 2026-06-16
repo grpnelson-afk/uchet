@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Учёт часов и счета</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2f5d62">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root{
+    --ink:#1c2230;
+    --ink-soft:#5a6175;
+    --line:#dfe2ea;
+    --line-soft:#eef0f5;
+    --bg:#f4f5f8;
+    --paper:#ffffff;
+    --accent:#2f5d62;
+    --accent-soft:#e7f0ef;
+    --danger:#a23b3b;
+    --shadow:0 1px 3px rgba(28,34,48,.06),0 6px 24px rgba(28,34,48,.05);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 20px 80px}
+  header.app{
+    padding:26px 0 18px;border-bottom:1px solid var(--line);margin-bottom:22px;
+  }
+  header.app h1{font-size:19px;margin:0;letter-spacing:.2px;font-weight:600}
+  header.app p{margin:4px 0 0;color:var(--ink-soft);font-size:13px}
+  nav.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:20px 0 24px}
+  nav.tabs button{
+    border:1px solid transparent;background:none;font:inherit;color:var(--ink-soft);
+    padding:9px 16px;border-radius:8px;cursor:pointer;font-weight:500;
+  }
+  nav.tabs button:hover{background:var(--line-soft);color:var(--ink)}
+  nav.tabs button.active{background:var(--ink);color:#fff}
+  .panel{display:none}
+  .panel.active{display:block}
+  .card{
+    background:var(--paper);border:1px solid var(--line);border-radius:12px;
+    padding:22px;margin-bottom:20px;box-shadow:var(--shadow);
+  }
+  .card h2{font-size:14px;text-transform:uppercase;letter-spacing:.6px;color:var(--ink-soft);
+    margin:0 0 16px;font-weight:600}
+  .grid{display:grid;gap:14px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:1fr 1fr 1fr}
+  .g4{grid-template-columns:1fr 1fr 1fr 1fr}
+  @media(max-width:720px){.g2,.g3,.g4{grid-template-columns:1fr}}
+  label.f{display:block;font-size:12px;color:var(--ink-soft);margin-bottom:5px;font-weight:500}
+  input,select,textarea{
+    width:100%;font:inherit;color:var(--ink);background:#fff;
+    border:1px solid var(--line);border-radius:8px;padding:9px 11px;
+  }
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
+    box-shadow:0 0 0 3px var(--accent-soft)}
+  textarea{resize:vertical;min-height:62px}
+  .btn{
+    display:inline-flex;align-items:center;gap:7px;border:none;cursor:pointer;font:inherit;
+    font-weight:600;background:var(--accent);color:#fff;padding:10px 18px;border-radius:8px;
+  }
+  .btn:hover{filter:brightness(1.06)}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .btn.ghost:hover{background:var(--line-soft)}
+  .btn.sm{padding:6px 12px;font-size:13px}
+  .row-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+  th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--ink-soft);font-weight:600}
+  td.num,th.num{text-align:right;white-space:nowrap}
+  tr.total td{border-top:2px solid var(--line);font-weight:700;border-bottom:none}
+  .muted{color:var(--ink-soft)}
+  .empty{padding:26px;text-align:center;color:var(--ink-soft);font-size:14px}
+  .del{color:var(--danger);background:none;border:none;cursor:pointer;font:inherit;font-size:13px;padding:2px 4px}
+  .del:hover{text-decoration:underline}
+  .filterbar{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px}
+  .filterbar>div{min-width:150px}
+  .pill{display:inline-block;background:var(--accent-soft);color:var(--accent);
+    padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600}
+  /* timer */
+  .timer-card{background:var(--accent);color:#fff;border:none}
+  .timer-card h2{color:rgba(255,255,255,.7)}
+  .timer-card label.f{color:rgba(255,255,255,.75)}
+  .timer-card select{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff}
+  .timer-card select option{color:#000}
+  .clock{font-size:42px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:1px;margin:4px 0}
+  .clock.run{color:#fff}
+  .timer-card .btn{background:#fff;color:var(--accent)}
+  .timer-card .btn.warn{background:rgba(255,255,255,.18);color:#fff}
+  .timer-card .btn.stop{background:#f7d9d9;color:#7a2b2b}
+  /* Invoice */
+  #invoice{background:#fff;border:1px solid var(--line);border-radius:12px;padding:42px;
+    box-shadow:var(--shadow);max-width:800px;margin:0 auto;color:#000}
+  #invoice h3{font-size:20px;margin:0 0 4px}
+  #invoice .meta{color:#444;font-size:13px;margin-bottom:24px}
+  #invoice .party{font-size:13px;line-height:1.7;margin-bottom:18px}
+  #invoice .party b{font-size:13px}
+  #invoice table{font-size:13px}
+  #invoice th{color:#000}
+  #invoice .totals{margin-top:14px;font-size:14px}
+  #invoice .npd{margin-top:22px;font-size:12px;color:#333;border-top:1px solid #ddd;padding-top:14px;line-height:1.6}
+  #invoice .sign{margin-top:36px;display:flex;justify-content:space-between;font-size:13px}
+  @media print{
+    body{background:#fff}
+    .wrap{max-width:none;padding:0}
+    header.app,nav.tabs,.noprint{display:none!important}
+    #invoice{border:none;box-shadow:none;border-radius:0;padding:0;max-width:none}
+    .panel{display:block!important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="app">
+    <h1>Учёт часов и счета</h1>
+    <p>Локальное приложение для самозанятого. Все данные хранятся в этом браузере.</p>
+  </header>
+
+  <nav class="tabs">
+    <button data-tab="records" class="active">Записи</button>
+    <button data-tab="clients">Клиенты</button>
+    <button data-tab="cases">Дела</button>
+    <button data-tab="invoice">Счёт</button>
+    <button data-tab="settings">Мои реквизиты</button>
+    <button data-tab="data">Импорт / Экспорт</button>
+  </nav>
+
+  <!-- ЗАПИСИ -->
+  <section class="panel active" id="records">
+    <div class="card timer-card">
+      <h2>Таймер</h2>
+      <div class="grid g2">
+        <div><label class="f">Дело</label><select id="t_case"></select></div>
+        <div><label class="f">Тип работы</label><select id="t_type">
+          <option value="legal">Юридическая — 5 000 ₽/ч</option>
+          <option value="tech">Техническая — 1 000 ₽/ч</option>
+          <option value="court">Судебное заседание (очно/онлайн) — 10 000 ₽/ч</option>
+        </select></div>
+      </div>
+      <div class="clock" id="t_clock">00:00:00</div>
+      <div id="t_amount" style="font-size:14px;color:rgba(255,255,255,.85);margin:-2px 0 8px">К оплате при округлении: <b style="color:#fff">0,00 ₽</b> <span style="opacity:.7">(0 мин)</span></div>
+      <div class="row-actions">
+        <button class="btn" id="t_start" onclick="timerStart()">▶ Старт</button>
+        <button class="btn warn" id="t_pause" onclick="timerPause()" style="display:none">⏸ Пауза</button>
+        <button class="btn warn" id="t_resume" onclick="timerResume()" style="display:none">▶ Продолжить</button>
+        <button class="btn stop" id="t_stop" onclick="timerStop()" style="display:none">⏹ Стоп и сохранить</button>
+      </div>
+      <span class="muted" style="color:rgba(255,255,255,.7);font-size:12px">При остановке время округляется вверх до 15 минут и создаётся запись — останется вписать описание.</span>
+    </div>
+
+    <div class="card">
+      <h2>Новая запись (вручную)</h2>
+      <div class="grid g4">
+        <div><label class="f">Дата</label><input type="date" id="r_date"></div>
+        <div><label class="f">Дело</label><select id="r_case"></select></div>
+        <div><label class="f">Тип работы</label><select id="r_type" onchange="onTypeChange()">
+          <option value="legal">Юридическая — 5 000 ₽/ч</option>
+          <option value="tech">Техническая — 1 000 ₽/ч</option>
+          <option value="court">Судебное заседание (очно/онлайн) — 10 000 ₽/ч</option>
+          <option value="custom">Другая ставка</option>
+        </select></div>
+        <div><label class="f">Время, часов</label><input type="number" id="r_hours" min="0" step="0.25" placeholder="1.5"></div>
+      </div>
+      <div class="grid g2" style="margin-top:14px">
+        <div><label class="f">Ставка, ₽/час</label><input type="number" id="r_rate" min="0" step="1" value="5000"></div>
+        <div style="align-self:end"><span id="type_hint" class="muted" style="font-size:12px"></span></div>
+      </div>
+      <div class="grid" style="margin-top:14px">
+        <div><label class="f">Описание работы</label><textarea id="r_desc" placeholder="Подготовка отзыва на исковое заявление…"></textarea></div>
+      </div>
+      <div class="row-actions"><button class="btn" onclick="addRecord()">Добавить запись</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Записи</h2>
+      <div class="filterbar">
+        <div><label class="f">Дело</label><select id="f_case" onchange="renderRecords()"></select></div>
+        <div><label class="f">С даты</label><input type="date" id="f_from" onchange="renderRecords()"></div>
+        <div><label class="f">По дату</label><input type="date" id="f_to" onchange="renderRecords()"></div>
+        <div><button class="btn ghost sm" onclick="clearRecFilter()">Сбросить</button></div>
+      </div>
+      <div id="rec_table"></div>
+    </div>
+  </section>
+
+  <!-- КЛИЕНТЫ -->
+  <section class="panel" id="clients">
+    <div class="card">
+      <h2>Новый клиент</h2>
+      <div class="grid g3">
+        <div><label class="f">Наименование / ФИО</label><input id="c_name" placeholder="ООО «Ромашка»"></div>
+        <div><label class="f">ИНН</label><input id="c_inn" placeholder="4200000000"></div>
+        <div><label class="f">Адрес</label><input id="c_addr" placeholder="г. Новокузнецк, ул. …"></div>
+      </div>
+      <div class="row-actions"><button class="btn" onclick="addClient()">Добавить клиента</button></div>
+    </div>
+    <div class="card">
+      <h2>Клиенты</h2>
+      <div id="cli_table"></div>
+    </div>
+  </section>
+
+  <!-- ДЕЛА -->
+  <section class="panel" id="cases">
+    <div class="card">
+      <h2>Новое дело</h2>
+      <div class="grid g2">
+        <div><label class="f">Название дела</label><input id="cs_name" placeholder="№ А27-0000/2026, банкротство"></div>
+        <div><label class="f">Клиент</label><select id="cs_client"></select></div>
+      </div>
+      <div class="row-actions"><button class="btn" onclick="addCase()">Добавить дело</button></div>
+    </div>
+    <div class="card">
+      <h2>Дела</h2>
+      <div id="cas_table"></div>
+    </div>
+  </section>
+
+  <!-- СЧЁТ -->
+  <section class="panel" id="invoice">
+    <div class="card noprint">
+      <h2>Сформировать счёт</h2>
+      <div class="filterbar">
+        <div><label class="f">Клиент</label><select id="i_client"></select></div>
+        <div><label class="f">С даты</label><input type="date" id="i_from"></div>
+        <div><label class="f">По дату</label><input type="date" id="i_to"></div>
+        <div><label class="f">№ счёта</label><input id="i_num" style="width:110px" placeholder="1"></div>
+        <div><button class="btn" onclick="buildInvoice()">Сформировать</button></div>
+      </div>
+      <p class="muted" style="font-size:13px;margin:0">После формирования нажмите «Скачать PDF» — откроется печать браузера, выберите «Сохранить как PDF».</p>
+    </div>
+    <div id="invoice_wrap"></div>
+  </section>
+
+  <!-- РЕКВИЗИТЫ -->
+  <section class="panel" id="settings">
+    <div class="card">
+      <h2>Мои реквизиты (исполнитель)</h2>
+      <p class="muted" style="font-size:13px;margin-top:-8px">Заполняются один раз и подставляются в каждый счёт. Хранятся только в этом браузере.</p>
+      <div class="grid g2">
+        <div><label class="f">ФИО полностью</label><input id="s_fio" placeholder="Иванов Иван Иванович"></div>
+        <div><label class="f">ИНН (физлица)</label><input id="s_inn" placeholder="420000000000"></div>
+        <div><label class="f">Телефон</label><input id="s_phone" placeholder="+7 ___ ___-__-__"></div>
+        <div><label class="f">E-mail (необязательно)</label><input id="s_email"></div>
+      </div>
+      <div class="grid" style="margin-top:14px">
+        <div><label class="f">Банковские реквизиты для перевода</label>
+        <textarea id="s_bank" placeholder="Номер счёта: 40817…&#10;Банк: …&#10;БИК: …&#10;Корр. счёт: …&#10;или: перевод по номеру карты / телефона"></textarea></div>
+      </div>
+      <div class="row-actions"><button class="btn" onclick="saveSettings()">Сохранить реквизиты</button><span id="s_saved" class="muted"></span></div>
+    </div>
+  </section>
+
+  <!-- ИМПОРТ/ЭКСПОРТ -->
+  <section class="panel" id="data">
+    <div class="card">
+      <h2>Импорт данных из Проекта Claude</h2>
+      <p class="muted" style="font-size:13px;margin-top:-8px">Вставьте JSON, который выдал Claude в вашем Проекте (шаблон-промпт — ниже). Клиенты, дела и записи добавятся к уже имеющимся. Совпадающие по названию клиенты и дела не дублируются.</p>
+      <textarea id="imp_json" style="min-height:160px;font-family:ui-monospace,Consolas,monospace;font-size:13px" placeholder='{"clients":[…],"cases":[…],"records":[…]}'></textarea>
+      <div class="row-actions">
+        <button class="btn" onclick="importJSON()">Импортировать</button>
+        <span id="imp_msg" class="muted"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Экспорт / резервная копия</h2>
+      <p class="muted" style="font-size:13px;margin-top:-8px">Скачайте все данные в файл — это резервная копия. Её же можно вставить обратно в поле импорта на другом компьютере.</p>
+      <div class="row-actions">
+        <button class="btn ghost" onclick="exportJSON()">Скачать резервную копию (.json)</button>
+        <button class="btn ghost" onclick="copyExport()">Скопировать в буфер</button>
+        <span id="exp_msg" class="muted"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Шаблон-промпт для Проекта Claude</h2>
+      <p class="muted" style="font-size:13px;margin-top:-8px">Скопируйте текст ниже и отправьте в чат вашего Проекта. Claude соберёт данные из материалов дел и выдаст JSON, который вставляется в поле импорта выше.</p>
+      <textarea id="prompt_tpl" readonly style="min-height:230px;font-size:13px;background:#fafbfc"></textarea>
+      <div class="row-actions"><button class="btn ghost sm" onclick="copyPrompt()">Скопировать промпт</button><span id="tpl_msg" class="muted"></span></div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* ---------- хранилище ---------- */
+const DB={
+  get(k,def){try{return JSON.parse(localStorage.getItem(k))??def}catch(e){return def}},
+  set(k,v){localStorage.setItem(k,JSON.stringify(v))}
+};
+let clients=DB.get('clients',[]);
+let cases=DB.get('cases',[]);
+let records=DB.get('records',[]);
+let settings=DB.get('settings',{});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const save=()=>{DB.set('clients',clients);DB.set('cases',cases);DB.set('records',records);DB.set('settings',settings);};
+const money=n=>(Math.round(n*100)/100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtDate=s=>s?s.split('-').reverse().join('.'):'';
+
+/* ---------- вкладки ---------- */
+document.querySelectorAll('nav.tabs button').forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    document.getElementById(b.dataset.tab).classList.add('active');
+  };
+});
+
+/* ---------- селекты ---------- */
+function fillSelect(el,items,opt={}){
+  const cur=el.value;
+  el.innerHTML=(opt.all?'<option value="">— все дела —</option>':opt.placeholder?`<option value="">${opt.placeholder}</option>`:'')+
+    items.map(i=>`<option value="${i.id}">${esc(i.label)}</option>`).join('');
+  if([...el.options].some(o=>o.value===cur))el.value=cur;
+}
+function refreshSelects(){
+  const caseItems=cases.map(c=>({id:c.id,label:caseLabel(c)}));
+  const cliItems=clients.map(c=>({id:c.id,label:c.name}));
+  fillSelect(document.getElementById('r_case'),caseItems,{placeholder:'— выберите дело —'});
+  fillSelect(document.getElementById('t_case'),caseItems,{placeholder:'— выберите дело —'});
+  fillSelect(document.getElementById('f_case'),caseItems,{all:true});
+  fillSelect(document.getElementById('cs_client'),cliItems,{placeholder:'— выберите клиента —'});
+  fillSelect(document.getElementById('i_client'),cliItems,{placeholder:'— выберите клиента —'});
+}
+const clientName=id=>(clients.find(c=>c.id===id)||{}).name||'—';
+function caseLabel(c){return c.name+(c.clientId?'  ·  '+clientName(c.clientId):'');}
+const caseById=id=>cases.find(c=>c.id===id)||{};
+
+/* ---------- клиенты ---------- */
+function addClient(){
+  const name=val('c_name');if(!name)return alert('Укажите наименование клиента');
+  clients.push({id:uid(),name,inn:val('c_inn'),addr:val('c_addr')});
+  save();['c_name','c_inn','c_addr'].forEach(clr);refreshSelects();renderClients();
+}
+function delClient(id){
+  if(cases.some(c=>c.clientId===id))return alert('Сначала удалите или переназначьте дела этого клиента.');
+  if(!confirm('Удалить клиента?'))return;
+  clients=clients.filter(c=>c.id!==id);save();refreshSelects();renderClients();
+}
+function renderClients(){
+  const el=document.getElementById('cli_table');
+  if(!clients.length)return el.innerHTML='<div class="empty">Клиентов пока нет. Добавьте первого выше.</div>';
+  el.innerHTML=`<table><thead><tr><th>Наименование</th><th>ИНН</th><th>Адрес</th><th></th></tr></thead><tbody>`+
+    clients.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.inn)}</td><td>${esc(c.addr)}</td>
+      <td class="num"><button class="del" onclick="delClient('${c.id}')">удалить</button></td></tr>`).join('')+
+    `</tbody></table>`;
+}
+
+/* ---------- дела ---------- */
+function addCase(){
+  const name=val('cs_name');if(!name)return alert('Укажите название дела');
+  cases.push({id:uid(),name,clientId:val('cs_client')});
+  save();clr('cs_name');refreshSelects();renderCases();
+}
+function delCase(id){
+  if(records.some(r=>r.caseId===id))return alert('По этому делу есть записи. Сначала удалите их.');
+  if(!confirm('Удалить дело?'))return;
+  cases=cases.filter(c=>c.id!==id);save();refreshSelects();renderCases();
+}
+function renderCases(){
+  const el=document.getElementById('cas_table');
+  if(!cases.length)return el.innerHTML='<div class="empty">Дел пока нет. Добавьте первое выше.</div>';
+  el.innerHTML=`<table><thead><tr><th>Дело</th><th>Клиент</th><th></th></tr></thead><tbody>`+
+    cases.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td>${esc(clientName(c.clientId))}</td>
+      <td class="num"><button class="del" onclick="delCase('${c.id}')">удалить</button></td></tr>`).join('')+
+    `</tbody></table>`;
+}
+
+/* ---------- записи ---------- */
+const RATES={legal:5000,tech:1000,court:10000};
+const TYPE_NAME={legal:'Юридическая',tech:'Техническая',court:'Судебное заседание',custom:'Другая'};
+const HINTS={
+  legal:'консультации, анализ документов и практики, подготовка процессуальных документов, переговоры, сопровождение ИП/банкротства, правовые заключения и иные юр. услуги',
+  tech:'сканирование, систематизация, формирование приложений, загрузка в электронные системы, почтовые отправления и иные орг. действия',
+  court:'участие в судебных заседаниях (очно и онлайн), включая ожидание заседания',
+  custom:'введите ставку вручную'
+};
+function onTypeChange(){
+  const t=val('r_type');
+  if(t!=='custom')document.getElementById('r_rate').value=RATES[t];
+  document.getElementById('type_hint').textContent=HINTS[t];
+}
+function roundUp15(min){return Math.ceil(min/15)*15;}
+
+/* ---------- таймер ---------- */
+let timer=DB.get('timer',null); // {caseId,type,startedAt,accumMs,paused}
+let tick=null;
+function pad(n){return String(n).padStart(2,'0')}
+function elapsedMs(){
+  if(!timer)return 0;
+  let ms=timer.accumMs||0;
+  if(!timer.paused&&timer.startedAt)ms+=Date.now()-timer.startedAt;
+  return ms;
+}
+function renderClock(){
+  const ms=elapsedMs(),s=Math.floor(ms/1000);
+  const h=Math.floor(s/3600),m=Math.floor(s%3600/60),sec=s%60;
+  document.getElementById('t_clock').textContent=`${pad(h)}:${pad(m)}:${pad(sec)}`;
+  const amtEl=document.getElementById('t_amount');
+  if(amtEl){
+    if(timer){
+      const min=roundUp15(Math.max(1,Math.round(ms/60000)));
+      const rate=RATES[timer.type]||0;
+      amtEl.innerHTML=`К оплате при округлении: <b style="color:#fff">${money(min/60*rate)} ₽</b> <span style="opacity:.7">(${hm(min)})</span>`;
+    }else{
+      amtEl.innerHTML=`К оплате при округлении: <b style="color:#fff">0,00 ₽</b> <span style="opacity:.7">(0 мин)</span>`;
+    }
+  }
+}
+function timerButtons(){
+  const running=!!timer, paused=timer&&timer.paused;
+  document.getElementById('t_start').style.display=running?'none':'';
+  document.getElementById('t_pause').style.display=running&&!paused?'':'none';
+  document.getElementById('t_resume').style.display=running&&paused?'':'none';
+  document.getElementById('t_stop').style.display=running?'':'none';
+  document.getElementById('t_case').disabled=running;
+  document.getElementById('t_type').disabled=running;
+  document.getElementById('t_clock').classList.toggle('run',running&&!paused);
+}
+function startTick(){clearInterval(tick);tick=setInterval(renderClock,1000);renderClock();}
+function timerStart(){
+  const caseId=val('t_case');
+  if(!caseId)return alert('Выберите дело для таймера');
+  timer={caseId,type:val('t_type'),startedAt:Date.now(),accumMs:0,paused:false};
+  DB.set('timer',timer);timerButtons();startTick();
+}
+function timerPause(){
+  if(!timer||timer.paused)return;
+  timer.accumMs=(timer.accumMs||0)+(Date.now()-timer.startedAt);
+  timer.paused=true;timer.startedAt=null;DB.set('timer',timer);
+  clearInterval(tick);renderClock();timerButtons();
+}
+function timerResume(){
+  if(!timer||!timer.paused)return;
+  timer.paused=false;timer.startedAt=Date.now();DB.set('timer',timer);
+  timerButtons();startTick();
+}
+function timerStop(){
+  if(!timer)return;
+  const ms=elapsedMs();
+  const min=roundUp15(Math.max(1,Math.round(ms/60000)));
+  const rate=RATES[timer.type]||0;
+  records.push({id:uid(),date:new Date().toISOString().slice(0,10),caseId:timer.caseId,min,rate,desc:'',wtype:timer.type});
+  clearInterval(tick);timer=null;localStorage.removeItem('timer');
+  document.getElementById('t_clock').textContent='00:00:00';
+  document.getElementById('t_amount').innerHTML='К оплате при округлении: <b style="color:#fff">0,00 ₽</b> <span style="opacity:.7">(0 мин)</span>';
+  timerButtons();save();renderRecords();
+  alert('Создана запись на '+hm(min)+'. Откройте её в таблице и впишите описание работы.');
+}
+function resumeTimerOnLoad(){
+  if(timer){timerButtons();if(!timer.paused)startTick();else renderClock();}
+}
+
+function addRecord(){
+  const date=val('r_date'),caseId=val('r_case'),type=val('r_type');
+  const hours=+val('r_hours')||0,rate=+val('r_rate')||0,desc=val('r_desc');
+  if(!date)return alert('Укажите дату');
+  if(!caseId)return alert('Выберите дело');
+  if(!hours)return alert('Укажите время в часах');
+  const min=roundUp15(hours*60);
+  records.push({id:uid(),date,caseId,min,rate,desc,wtype:type});
+  save();['r_hours','r_desc'].forEach(clr);renderRecords();
+}
+function delRecord(id){
+  if(!confirm('Удалить запись?'))return;
+  records=records.filter(r=>r.id!==id);save();renderRecords();
+}
+function clearRecFilter(){['f_from','f_to'].forEach(clr);document.getElementById('f_case').value='';renderRecords();}
+function filtered(list,caseId,from,to){
+  return list.filter(r=>(!caseId||r.caseId===caseId)&&(!from||r.date>=from)&&(!to||r.date<=to));
+}
+function renderRecords(){
+  const el=document.getElementById('rec_table');
+  const list=filtered(records,val('f_case'),val('f_from'),val('f_to'))
+    .sort((a,b)=>a.date<b.date?1:-1);
+  if(!list.length)return el.innerHTML='<div class="empty">Записей нет. Добавьте первую или измените фильтр.</div>';
+  let tMin=0,tSum=0;
+  const rows=list.map(r=>{
+    const sum=r.min/60*r.rate;tMin+=r.min;tSum+=sum;
+    return `<tr><td>${fmtDate(r.date)}</td><td>${esc(caseById(r.caseId).name||'—')}</td>
+      <td>${esc(r.desc)}${r.wtype&&r.wtype!=='custom'?'<br><span class="muted" style="font-size:11px">'+TYPE_NAME[r.wtype]+'</span>':''}</td><td class="num">${hm(r.min)}</td><td class="num">${money(r.rate)}</td>
+      <td class="num">${money(sum)}</td><td class="num"><button class="del" onclick="delRecord('${r.id}')">×</button></td></tr>`;
+  }).join('');
+  el.innerHTML=`<table><thead><tr><th>Дата</th><th>Дело</th><th>Описание</th>
+    <th class="num">Время</th><th class="num">Ставка</th><th class="num">Сумма, ₽</th><th></th></tr></thead><tbody>${rows}
+    <tr class="total"><td colspan="3">Итого: <span class="pill">${list.length} зап.</span></td>
+    <td class="num">${hm(tMin)}</td><td></td><td class="num">${money(tSum)}</td><td></td></tr></tbody></table>`;
+}
+const hm=m=>{const h=Math.floor(m/60),mm=m%60;return (h?h+' ч ':'')+(mm?mm+' мин':(h?'':'0 мин'))};
+
+/* ---------- реквизиты ---------- */
+function saveSettings(){
+  settings={fio:val('s_fio'),inn:val('s_inn'),phone:val('s_phone'),email:val('s_email'),bank:val('s_bank')};
+  save();
+  const s=document.getElementById('s_saved');s.textContent='Сохранено ✓';setTimeout(()=>s.textContent='',2500);
+}
+function loadSettings(){
+  ['fio','inn','phone','email','bank'].forEach(k=>{const e=document.getElementById('s_'+k);if(e)e.value=settings[k]||''});
+}
+
+/* ---------- счёт ---------- */
+function buildInvoice(){
+  const cid=val('i_client');if(!cid)return alert('Выберите клиента');
+  if(!settings.fio)return alert('Сначала заполните «Мои реквизиты» (минимум ФИО и ИНН).');
+  const from=val('i_from'),to=val('i_to'),num=val('i_num')||'1';
+  const cl=clients.find(c=>c.id===cid)||{};
+  const caseIds=cases.filter(c=>c.clientId===cid).map(c=>c.id);
+  const list=records.filter(r=>caseIds.includes(r.caseId)&&(!from||r.date>=from)&&(!to||r.date<=to))
+    .sort((a,b)=>a.date>b.date?1:-1);
+  if(!list.length)return alert('По этому клиенту за выбранный период нет записей.');
+  let total=0;
+  const byType={legal:{min:0,sum:0},tech:{min:0,sum:0},court:{min:0,sum:0},custom:{min:0,sum:0}};
+  const rows=list.map((r,i)=>{
+    const sum=r.min/60*r.rate;total+=sum;
+    const grp=byType[r.wtype]||byType.custom;grp.min+=r.min;grp.sum+=sum;
+    const cs=caseById(r.caseId).name||'';
+    return `<tr><td>${i+1}</td><td>${esc(cs)}${r.desc?' — '+esc(r.desc):''}<br><span style="color:#666;font-size:12px">${fmtDate(r.date)}</span></td>
+      <td class="num">${hm(r.min)}</td><td class="num">${money(r.rate)}</td><td class="num">${money(sum)}</td></tr>`;
+  }).join('');
+  const breakdown=[
+    ['legal','Юридическая работа'],['tech','Техническая работа'],['court','Участие в судебных заседаниях'],['custom','Прочие работы']
+  ].filter(([k])=>byType[k].sum>0).map(([k,name])=>
+    `<tr><td>${name}</td><td class="num">${hm(byType[k].min)}</td><td class="num">${money(byType[k].sum)} ₽</td></tr>`
+  ).join('');
+  const today=new Date().toLocaleDateString('ru-RU');
+  const period=(from||to)?`за период ${from?fmtDate(from):'…'} — ${to?fmtDate(to):'…'}`:'';
+  const html=`
+  <div id="invoice">
+    <h3>Счёт на оплату № ${esc(num)} от ${today}</h3>
+    <div class="meta">${period}</div>
+    <div class="party"><b>Исполнитель:</b> ${esc(settings.fio)}, ИНН ${esc(settings.inn||'—')}${settings.phone?', тел. '+esc(settings.phone):''}${settings.email?', '+esc(settings.email):''}.
+      ${settings.bank?'<br><b>Реквизиты для оплаты:</b><br>'+esc(settings.bank).replace(/\n/g,'<br>'):''}</div>
+    <div class="party"><b>Заказчик:</b> ${esc(cl.name)}${cl.inn?', ИНН '+esc(cl.inn):''}${cl.addr?', '+esc(cl.addr):''}.</div>
+    <table>
+      <thead><tr><th style="width:30px">№</th><th>Наименование работ (услуг)</th>
+      <th class="num">Время</th><th class="num">Ставка, ₽/ч</th><th class="num">Сумма, ₽</th></tr></thead>
+      <tbody>${rows}
+      <tr class="total"><td colspan="4" class="num">Итого к оплате:</td><td class="num">${money(total)} ₽</td></tr>
+      </tbody>
+    </table>
+    <div class="totals">Всего наименований ${list.length}, на сумму <b>${money(total)} ₽</b>.<br>
+      Сумма прописью: <b>${rubText(total)}</b></div>
+    <div style="margin-top:18px">
+      <div style="font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:#666;margin-bottom:6px">Разбивка по видам работ</div>
+      <table style="max-width:420px">
+        <thead><tr><th>Вид работ</th><th class="num">Время</th><th class="num">Сумма, ₽</th></tr></thead>
+        <tbody>${breakdown}
+        <tr class="total"><td>Итого</td><td class="num">${hm(byType.legal.min+byType.tech.min+byType.court.min+byType.custom.min)}</td><td class="num">${money(total)} ₽</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="npd">Исполнитель применяет специальный налоговый режим «Налог на профессиональный доход».
+      НДС не облагается. По факту оплаты предоставляется чек из приложения «Мой налог».</div>
+    <div class="sign"><span>Исполнитель ______________ / ${esc(settings.fio)} /</span></div>
+  </div>
+  <div class="row-actions noprint" style="max-width:800px;margin:18px auto 0">
+    <button class="btn" onclick="window.print()">Скачать PDF</button>
+    <span class="muted" style="font-size:13px">В окне печати выберите «Сохранить как PDF».</span>
+  </div>`;
+  document.getElementById('invoice_wrap').innerHTML=html;
+  document.getElementById('invoice_wrap').scrollIntoView({behavior:'smooth'});
+}
+
+/* ---------- сумма прописью (рубли) ---------- */
+function rubText(amount){
+  amount=Math.round(amount*100);
+  let rub=Math.floor(amount/100), kop=amount%100;
+  const u0=['ноль','один','два','три','четыре','пять','шесть','семь','восемь','девять'];
+  const u0f=['ноль','одна','две','три','четыре','пять','шесть','семь','восемь','девять'];
+  const t10=['десять','одиннадцать','двенадцать','тринадцать','четырнадцать','пятнадцать','шестнадцать','семнадцать','восемнадцать','девятнадцать'];
+  const t0=['','','двадцать','тридцать','сорок','пятьдесят','шестьдесят','семьдесят','восемьдесят','девяносто'];
+  const h0=['','сто','двести','триста','четыреста','пятьсот','шестьсот','семьсот','восемьсот','девятьсот'];
+  function triad(n,fem){
+    let s=[];const h=Math.floor(n/100),t=Math.floor(n%100/10),u=n%10;
+    if(h)s.push(h0[h]);
+    if(t>1){s.push(t0[t]);if(u)s.push((fem?u0f:u0)[u]);}
+    else if(t===1)s.push(t10[u]);
+    else if(u)s.push((fem?u0f:u0)[u]);
+    return s.join(' ');
+  }
+  function plural(n,forms){n=n%100;if(n>=11&&n<=14)return forms[2];const d=n%10;return d===1?forms[0]:(d>=2&&d<=4?forms[1]:forms[2]);}
+  let parts=[];
+  const mil=Math.floor(rub/1000000), thou=Math.floor(rub%1000000/1000), rest=rub%1000;
+  if(mil){parts.push(triad(mil,false)+' '+plural(mil,['миллион','миллиона','миллионов']));}
+  if(thou){parts.push(triad(thou,true)+' '+plural(thou,['тысяча','тысячи','тысяч']));}
+  if(rest||(!mil&&!thou))parts.push(triad(rest,false)||'ноль');
+  let words=parts.join(' ').replace(/\s+/g,' ').trim();
+  words=words.charAt(0).toUpperCase()+words.slice(1);
+  const rubW=plural(rub,['рубль','рубля','рублей']);
+  const kopW=plural(kop,['копейка','копейки','копеек']);
+  return `${words} ${rubW} ${String(kop).padStart(2,'0')} ${kopW}`;
+}
+
+/* ---------- импорт / экспорт ---------- */
+function norm(s){return (s||'').trim().toLowerCase().replace(/\s+/g,' ')}
+function importJSON(){
+  const raw=val('imp_json');
+  const msg=document.getElementById('imp_msg');
+  if(!raw){msg.textContent='Вставьте JSON в поле выше.';return;}
+  let data;
+  try{data=JSON.parse(raw);}catch(e){msg.style.color='#a23b3b';msg.textContent='Ошибка: это не похоже на корректный JSON. Скопируйте ответ Claude целиком.';return;}
+  let addedC=0,addedCs=0,addedR=0;
+  // клиенты — по имени, без дублей; запоминаем временный ключ -> id
+  const clientKey={};
+  (data.clients||[]).forEach(c=>{
+    if(!c||!c.name)return;
+    let ex=clients.find(x=>norm(x.name)===norm(c.name));
+    if(!ex){ex={id:uid(),name:c.name.trim(),inn:(c.inn||'').toString().trim(),addr:(c.addr||'').trim()};clients.push(ex);addedC++;}
+    if(c.key)clientKey[c.key]=ex.id;
+    clientKey[norm(c.name)]=ex.id;
+  });
+  // дела — по названию, привязка к клиенту по key или имени
+  const caseKey={};
+  (data.cases||[]).forEach(cs=>{
+    if(!cs||!cs.name)return;
+    let clientId=clientKey[cs.clientKey]||clientKey[norm(cs.clientName)]||'';
+    let ex=cases.find(x=>norm(x.name)===norm(cs.name)&&(!clientId||x.clientId===clientId));
+    if(!ex){ex={id:uid(),name:cs.name.trim(),clientId};cases.push(ex);addedCs++;}
+    if(cs.key)caseKey[cs.key]=ex.id;
+    caseKey[norm(cs.name)]=ex.id;
+  });
+  // записи — привязка к делу по key или названию
+  (data.records||[]).forEach(r=>{
+    if(!r)return;
+    const caseId=caseKey[r.caseKey]||caseKey[norm(r.caseName)]||'';
+    if(!caseId)return;
+    const date=(r.date||'').slice(0,10);
+    if(!date)return;
+    const wtype=(r.wtype==='legal'||r.wtype==='tech'||r.wtype==='court')?r.wtype:'custom';
+    let min = r.min!=null ? +r.min||0 : roundUp15((+r.hours||0)*60);
+    let rate = r.rate!=null ? +r.rate||0 : (RATES[wtype]||0);
+    if(!min)return;
+    records.push({id:uid(),date,caseId,min,rate,desc:(r.desc||'').trim(),wtype});
+    addedR++;
+  });
+  save();refreshSelects();renderClients();renderCases();renderRecords();
+  clr('imp_json');
+  msg.style.color='';msg.textContent=`Добавлено: клиентов ${addedC}, дел ${addedCs}, записей ${addedR}.`;
+}
+function exportData(){return JSON.stringify({clients,cases:cases.map(c=>({...c,clientName:clientName(c.clientId)})),records:records.map(r=>({date:r.date,caseName:(caseById(r.caseId).name||''),min:r.min,rate:r.rate,desc:r.desc}))},null,2)}
+function exportJSON(){
+  const blob=new Blob([exportData()],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='backup_'+new Date().toISOString().slice(0,10)+'.json';a.click();
+  flash('exp_msg','Файл скачан ✓');
+}
+function copyExport(){navigator.clipboard.writeText(exportData()).then(()=>flash('exp_msg','Скопировано ✓'))}
+function copyPrompt(){navigator.clipboard.writeText(document.getElementById('prompt_tpl').value).then(()=>flash('tpl_msg','Скопировано ✓'))}
+function flash(id,t){const e=document.getElementById(id);e.textContent=t;setTimeout(()=>e.textContent='',2500)}
+
+const PROMPT_TPL=`Собери из материалов этого проекта данные для моего приложения учёта часов и счетов и выдай ОДИН блок JSON строго по схеме ниже. Без пояснений до и после, только JSON.
+
+Схема:
+{
+  "clients": [
+    {"key":"c1","name":"наименование клиента","inn":"ИНН","addr":"адрес"}
+  ],
+  "cases": [
+    {"key":"d1","name":"название/номер дела","clientKey":"c1"}
+  ],
+  "records": [
+    {"caseKey":"d1","date":"ГГГГ-ММ-ДД","wtype":"legal","hours":1.5,"desc":"описание выполненной работы"}
+  ]
+}
+
+Правила:
+- key — твой временный идентификатор внутри ответа (c1, c2…, d1, d2…), нужен только для связи клиент→дело→запись.
+- В records связывай запись с делом через caseKey.
+- date только в формате ГГГГ-ММ-ДД.
+- wtype — тип работы: "legal" (юридическая, 5000 ₽/ч), "tech" (техническая, 1000 ₽/ч) или "court" (участие в судебных заседаниях очно/онлайн, включая ожидание, 10000 ₽/ч). Ставка проставится автоматически, поле rate указывать НЕ нужно.
+- К юридической (legal) относятся: консультации, анализ документов и практики, подготовка процессуальных документов, переговоры, сопровождение исполнительного производства и банкротства, правовые заключения.
+- К технической (tech): сканирование, систематизация документов, формирование приложений, загрузка в электронные системы, почтовые отправления, организационные действия.
+- К court относится только участие в судебных заседаниях (очных и онлайн) и ожидание заседания.
+- hours — время в часах (число, например 0.5, 1.25, 2). Учёт с шагом 0,25 ч.
+- Если каких-то данных в материалах нет — оставляй пустую строку "" , не выдумывай время и описания.
+- Не добавляй полей сверх схемы.`;
+
+/* ---------- утилиты ---------- */
+function val(id){return (document.getElementById(id).value||'').trim()}
+function clr(id){document.getElementById(id).value=''}
+
+/* ---------- старт ---------- */
+document.getElementById('r_date').value=new Date().toISOString().slice(0,10);
+refreshSelects();renderClients();renderCases();renderRecords();loadSettings();
+document.getElementById('prompt_tpl').value=PROMPT_TPL;
+onTypeChange();
+resumeTimerOnLoad();
+
+/* ---------- PWA ---------- */
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});
+}
+</script>
+</body>
+</html>
